@@ -58,6 +58,7 @@ export const bn: TranslationDict = {
     greeting: "নমস্কার, {{name}}",
     kycStatusTitle: "প্রোফাইল ও কেওয়াইসি অবস্থা",
     kycVerified: "যাচাইকৃত সদস্য লিংক সম্পন্ন",
+    memberProfileActive: "সদস্য প্রোফাইল তৈরি হয়েছে",
     kycPendingLink: "কর্মী যাচাইয়ের অপেক্ষায়",
     kycUnlinked: "এখনও কোনো সদস্য রেকর্ডের সাথে যুক্ত নয়",
     requestLinkCta: "বিদ্যমান শাখা অ্যাকাউন্ট যুক্ত করুন",

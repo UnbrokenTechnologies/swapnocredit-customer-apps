@@ -37,6 +37,9 @@ export default function ProfileTabScreen() {
   const prof = profileQ.data?.profile;
   const link = profileQ.data?.member_link;
   const req = profileQ.data?.latest_link_request;
+  const hasFullKyc = Boolean(
+    link && link.has_photo && link.has_signature && link.has_aadhaar && link.has_pan && link.has_bank_proof
+  );
 
   const handleLanguageSync = async (lang: "en" | "bn") => {
     if (!prof?.full_name) return;
@@ -61,14 +64,24 @@ export default function ProfileTabScreen() {
               <Text style={styles.mutedText}>Phone: {link?.phone ?? prof?.phone ?? "Not provided"}</Text>
             </View>
             <StatusBadge
-              label={link ? t.home.kycVerified : req?.status === "pending" ? "Link Pending" : "Unlinked"}
-              tone={link ? "success" : req?.status === "pending" ? "warning" : "neutral"}
+              label={
+                link
+                  ? hasFullKyc
+                    ? t.home.kycVerified
+                    : t.home.memberProfileActive
+                  : req?.status === "pending"
+                    ? "Link Pending"
+                    : "Unlinked"
+              }
+              tone={link ? (hasFullKyc ? "success" : "info") : req?.status === "pending" ? "warning" : "neutral"}
             />
           </View>
 
           {link ? (
             <View style={styles.kycBox}>
-              <Text style={styles.sectionTitle}>Verified Member & Masked KYC</Text>
+              <Text style={styles.sectionTitle}>
+                {hasFullKyc ? "Verified Member & Masked KYC" : "Member Profile Details"}
+              </Text>
               <Text style={styles.mutedText}>Member Code: {link.member_code ?? "—"}</Text>
               <Text style={styles.mutedText}>Branch: {link.branch_name ?? "—"}</Text>
               <Text style={styles.mutedText}>Aadhaar: {link.masked_aadhaar ?? "—"}</Text>

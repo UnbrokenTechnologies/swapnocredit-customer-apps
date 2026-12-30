@@ -141,9 +141,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       options: {
         emailRedirectTo: redirectTo,
         data: {
+          account_type: "customer",
           full_name: fullName.trim(),
           phone: phone.trim(),
           preferred_language: language,
+          terms_version: appEnv.termsVersion,
+          privacy_version: appEnv.privacyVersion,
         },
       },
     });
@@ -157,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         termsVersion: appEnv.termsVersion,
         privacyVersion: appEnv.privacyVersion,
       }).catch(() => undefined);
+      await queryClient.invalidateQueries({ queryKey: ["member-profile"] });
     }
 
     return { needsVerification: !data.session };
@@ -183,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         termsVersion: appEnv.termsVersion,
         privacyVersion: appEnv.privacyVersion,
       }).catch(() => undefined);
+      await queryClient.invalidateQueries({ queryKey: ["member-profile"] });
     }
   };
 

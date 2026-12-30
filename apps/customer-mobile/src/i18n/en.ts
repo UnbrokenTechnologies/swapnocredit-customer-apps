@@ -56,6 +56,7 @@ export const en = {
     greeting: "Hello, {{name}}",
     kycStatusTitle: "Profile & KYC Status",
     kycVerified: "Verified Member Linked",
+    memberProfileActive: "Member Profile Created",
     kycPendingLink: "Linkage Pending Staff Verification",
     kycUnlinked: "Not Linked to a Member Yet",
     requestLinkCta: "Link Existing Branch Account",

@@ -148,34 +148,50 @@ export default function HomeScreen() {
       ) : (
         <>
           {/* Profile / KYC Linkage Card */}
-          <Card>
-            <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{t.home.kycStatusTitle}</Text>
-              {profileQ.data?.member_link ? (
-                <StatusBadge label={t.home.kycVerified} tone="success" />
-              ) : profileQ.data?.latest_link_request?.status === "pending" ? (
-                <StatusBadge label={t.home.kycPendingLink} tone="warning" />
-              ) : (
-                <StatusBadge label={t.home.kycUnlinked} tone="neutral" />
-              )}
-            </View>
-            {profileQ.data?.member_link ? (
-              <Text style={styles.mutedText}>
-                Member {profileQ.data.member_link.member_code ?? ""} · {profileQ.data.member_link.branch_name ?? "Branch Verified"}
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.mutedText}>
-                  Already borrowed at a Swapno Credit branch? Request verification to view your existing loans.
-                </Text>
-                <PrimaryButton
-                  label={t.home.requestLinkCta}
-                  variant="outline"
-                  onPress={() => router.push("/(protected)/link-member")}
-                />
-              </>
-            )}
-          </Card>
+          {(() => {
+            const memberLink = profileQ.data?.member_link;
+            const hasFullKyc = Boolean(
+              memberLink &&
+                memberLink.has_photo &&
+                memberLink.has_signature &&
+                memberLink.has_aadhaar &&
+                memberLink.has_pan &&
+                memberLink.has_bank_proof
+            );
+            return (
+              <Card>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{t.home.kycStatusTitle}</Text>
+                  {memberLink ? (
+                    <StatusBadge
+                      label={hasFullKyc ? t.home.kycVerified : t.home.memberProfileActive}
+                      tone={hasFullKyc ? "success" : "info"}
+                    />
+                  ) : profileQ.data?.latest_link_request?.status === "pending" ? (
+                    <StatusBadge label={t.home.kycPendingLink} tone="warning" />
+                  ) : (
+                    <StatusBadge label={t.home.kycUnlinked} tone="neutral" />
+                  )}
+                </View>
+                {memberLink ? (
+                  <Text style={styles.mutedText}>
+                    Member {memberLink.member_code ?? "Active"} · {memberLink.branch_name ?? "Branch Assigned"}
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={styles.mutedText}>
+                      Already borrowed at a Swapno Credit branch? Request verification to view your existing loans.
+                    </Text>
+                    <PrimaryButton
+                      label={t.home.requestLinkCta}
+                      variant="outline"
+                      onPress={() => router.push("/(protected)/link-member")}
+                    />
+                  </>
+                )}
+              </Card>
+            );
+          })()}
 
           {/* Latest Application Card */}
           {latestApp ? (
