@@ -3,8 +3,30 @@
 BEGIN;
 
 -- =====================================================================
--- 1. Ownership Helpers (Fail-Closed)
+-- 1. Staff & Ownership Helpers (Fail-Closed)
 -- =====================================================================
+
+-- Ensure public.is_staff exists even if drizzle/0005 was not applied separately
+CREATE OR REPLACE FUNCTION public.is_staff(_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN _user_id IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.user_roles
+      WHERE user_id = _user_id
+        AND role::text IN ('admin', 'branch_manager', 'loan_officer', 'accountant', 'cashier')
+    )
+  END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.is_staff(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_staff(uuid) TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.is_application_owner(p_application_id uuid, p_user_id uuid)
 RETURNS boolean
@@ -437,7 +459,7 @@ BEGIN
       (p_application_id IS NOT NULL AND application_id = p_application_id)
     );
 
-  v_nonce := encode(extensions.gen_random_bytes(24), 'hex');
+  v_nonce := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 
   INSERT INTO public.camera_capture_intents (
     user_id, draft_id, application_id, purpose, nonce, status, expires_at
