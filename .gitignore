@@ -1,0 +1,7 @@
+.c/
+node_modules/
+.expo/
+*.jks
+*.keystore
+.env
+.env*.local
