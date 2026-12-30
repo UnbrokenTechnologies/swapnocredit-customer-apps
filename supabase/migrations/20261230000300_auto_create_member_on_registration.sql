@@ -418,5 +418,77 @@ BEGIN
 END;
 $$;
 
+-- =====================================================================
+-- 4. One-Time Idempotent Backfill for Earlier Customer Registrations
+-- =====================================================================
+
+DO $$
+DECLARE
+  r RECORD;
+  v_email text;
+  v_name text;
+  v_phone text;
+  v_lang text;
+BEGIN
+  FOR r IN
+    SELECT
+      u.id AS user_id,
+      coalesce(u.email, cp.email, '') AS email,
+      coalesce(cp.full_name, NULLIF(trim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), '')) AS raw_name,
+      coalesce(cp.phone, NULLIF(regexp_replace(coalesce(u.raw_user_meta_data ->> 'phone', ''), '\s+', '', 'g'), '')) AS raw_phone,
+      cp.address,
+      coalesce(cp.preferred_language, CASE WHEN (u.raw_user_meta_data ->> 'preferred_language') = 'bn' THEN 'bn' ELSE 'en' END) AS lang
+    FROM auth.users u
+    LEFT JOIN public.customer_profiles cp ON cp.user_id = u.id
+    WHERE NOT public.is_staff(u.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.user_roles ur WHERE ur.user_id = u.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.customer_member_links cml
+        WHERE cml.user_id = u.id AND cml.status = 'verified'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.customer_link_requests clr
+        WHERE clr.user_id = u.id AND clr.status = 'pending'
+      )
+      AND (
+        cp.user_id IS NOT NULL
+        OR coalesce(u.raw_user_meta_data ->> 'account_type', '') = 'customer'
+        OR (u.raw_user_meta_data ? 'preferred_language')
+      )
+  LOOP
+    v_email := r.email;
+    v_name := trim(coalesce(r.raw_name, ''));
+    IF char_length(v_name) < 2 THEN
+      v_name := coalesce(NULLIF(split_part(v_email, '@', 1), ''), 'Customer');
+    END IF;
+    IF char_length(v_name) < 2 THEN
+      v_name := 'Customer';
+    END IF;
+    IF char_length(v_name) > 100 THEN
+      v_name := left(v_name, 100);
+    END IF;
+
+    v_phone := r.raw_phone;
+    IF v_phone IS NOT NULL AND v_phone !~ '^[6-9][0-9]{9}$' THEN
+      v_phone := NULL;
+    END IF;
+
+    v_lang := CASE WHEN r.lang = 'bn' THEN 'bn' ELSE 'en' END;
+
+    INSERT INTO public.customer_profiles (
+      user_id, full_name, email, phone, address, preferred_language
+    ) VALUES (
+      r.user_id, v_name, v_email, v_phone, r.address, v_lang
+    )
+    ON CONFLICT (user_id) DO NOTHING;
+
+    PERFORM public.ensure_customer_member_profile(
+      r.user_id, v_name, v_email, v_phone, r.address, NULL
+    );
+  END LOOP;
+END $$;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
