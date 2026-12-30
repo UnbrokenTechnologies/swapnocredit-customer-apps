@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 const CHUNK_SIZE = 1600;
@@ -9,14 +10,27 @@ function sanitizeKey(key: string): string {
   return key.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
+function getWebStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * OS-protected storage adapter compatible with Supabase JWT token sizes (> 2 KB).
  * Splits large session payloads across SecureStore chunks so tokens stay inside
  * iOS Keychain / Android Keystore and are excluded from device backups.
+ * Falls back to browser localStorage on Expo Web.
  */
 export const secureSessionStorage = {
   async getItem(rawKey: string): Promise<string | null> {
     const key = sanitizeKey(rawKey);
+    if (Platform.OS === "web") {
+      return getWebStorage()?.getItem(key) ?? null;
+    }
     try {
       const countRaw = await SecureStore.getItemAsync(`${key}.chunks`, STORE_OPTIONS);
       if (!countRaw) {
@@ -38,6 +52,10 @@ export const secureSessionStorage = {
 
   async setItem(rawKey: string, value: string): Promise<void> {
     const key = sanitizeKey(rawKey);
+    if (Platform.OS === "web") {
+      getWebStorage()?.setItem(key, value);
+      return;
+    }
     const prevCountRaw = await SecureStore.getItemAsync(`${key}.chunks`, STORE_OPTIONS);
     const prevCount = prevCountRaw ? Number(prevCountRaw) : 0;
 
@@ -68,6 +86,10 @@ export const secureSessionStorage = {
 
   async removeItem(rawKey: string): Promise<void> {
     const key = sanitizeKey(rawKey);
+    if (Platform.OS === "web") {
+      getWebStorage()?.removeItem(key);
+      return;
+    }
     try {
       const countRaw = await SecureStore.getItemAsync(`${key}.chunks`, STORE_OPTIONS);
       const count = countRaw ? Number(countRaw) : 0;

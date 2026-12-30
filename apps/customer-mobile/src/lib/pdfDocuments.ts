@@ -1,6 +1,7 @@
+import { Asset } from "expo-asset";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { Image } from "react-native";
+import { Image, Platform } from "react-native";
 import { formatINR, formatSqlDate, formatTimestampIST, weeklyDueDate } from "@/domain/loanCalculations";
 import type { CustomerLoanDetailPayload, SiteSettingsRecord } from "./api";
 import { safeDeleteFile } from "./tempCleanup";
@@ -17,9 +18,16 @@ const esc = (v: unknown): string =>
 async function loadBundledLogoDataUri(): Promise<string> {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const source = Image.resolveAssetSource(require("../../assets/branding/swapno-credit-logo.png"));
-    if (!source?.uri) return "";
-    const response = await fetch(source.uri);
+    const assetModule = require("../../assets/branding/swapno-credit-logo.png");
+    let uri = Image.resolveAssetSource?.(assetModule)?.uri ?? "";
+    if (!uri) {
+      const asset = Asset.fromModule(assetModule);
+      await asset.downloadAsync();
+      uri = asset.localUri ?? asset.uri ?? "";
+    }
+    if (!uri) return "";
+    if (uri.startsWith("data:")) return uri;
+    const response = await fetch(uri);
     const blob = await response.blob();
     return await new Promise<string>((resolve) => {
       const reader = new FileReader();
@@ -202,6 +210,10 @@ export function buildPaymentReceiptHtml(
 }
 
 export async function exportAndShareHtmlPdf(html: string, title: string): Promise<void> {
+  if (Platform.OS === "web") {
+    await Print.printAsync({ html });
+    return;
+  }
   const { uri } = await Print.printToFileAsync({ html, base64: false });
   try {
     const canShare = await Sharing.isAvailableAsync();

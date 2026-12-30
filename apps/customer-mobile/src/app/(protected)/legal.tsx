@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { Alert, Platform, StyleSheet, Text } from "react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, InputField, PrimaryButton } from "@/components/ui/Primitives";
 import { requestAccountDeletion } from "@/lib/api";
@@ -12,32 +12,39 @@ export default function LegalAndDeletionScreen() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const submitDeletionRequest = () => {
+    setBusy(true);
+    setErrorMsg(null);
+    void requestAccountDeletion(reason)
+      .then(() => {
+        setStatusMsg(
+          "Your deletion request has been logged. Support will review active loan and statutory retention requirements before completing."
+        );
+      })
+      .catch((err) => {
+        setErrorMsg(err instanceof Error ? err.message : "Could not submit deletion request.");
+      })
+      .finally(() => setBusy(false));
+  };
+
   const handleRequestDeletion = () => {
-    Alert.alert(
-      "Request Account Deletion",
-      "If you have an active loan, statutory loan records must be retained until closure and regulatory retention periods expire. Submit deletion request?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Submit Request",
-          style: "destructive",
-          onPress: () => {
-            setBusy(true);
-            setErrorMsg(null);
-            void requestAccountDeletion(reason)
-              .then(() => {
-                setStatusMsg(
-                  "Your deletion request has been logged. Support will review active loan and statutory retention requirements before completing."
-                );
-              })
-              .catch((err) => {
-                setErrorMsg(err instanceof Error ? err.message : "Could not submit deletion request.");
-              })
-              .finally(() => setBusy(false));
-          },
-        },
-      ]
-    );
+    const promptMessage =
+      "If you have an active loan, statutory loan records must be retained until closure and regulatory retention periods expire. Submit deletion request?";
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm(promptMessage)) {
+        submitDeletionRequest();
+      }
+      return;
+    }
+
+    Alert.alert("Request Account Deletion", promptMessage, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Submit Request",
+        style: "destructive",
+        onPress: submitDeletionRequest,
+      },
+    ]);
   };
 
   return (

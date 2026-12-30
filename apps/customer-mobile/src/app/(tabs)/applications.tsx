@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react-native";
@@ -51,16 +51,23 @@ export default function ApplicationsTabScreen() {
 
   const handleDiscardDraft = () => {
     if (!draftQ.data) return;
+    const performDiscard = () => {
+      void discardActiveDraft(draftQ.data!.id).then(() =>
+        queryClient.invalidateQueries({ queryKey: ["active-draft", user?.id] })
+      );
+    };
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm("Discard Saved Draft? Any unsaved draft fields and draft uploads will be cleared.")) {
+        performDiscard();
+      }
+      return;
+    }
     Alert.alert("Discard Saved Draft?", "Any unsaved draft fields and draft uploads will be cleared.", [
       { text: t.common.cancel, style: "cancel" },
       {
         text: t.applications.discardDraft,
         style: "destructive",
-        onPress: () => {
-          void discardActiveDraft(draftQ.data!.id).then(() =>
-            queryClient.invalidateQueries({ queryKey: ["active-draft", user?.id] })
-          );
-        },
+        onPress: performDiscard,
       },
     ]);
   };

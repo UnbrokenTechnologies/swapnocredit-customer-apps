@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { supabase } from "./supabase";
 import { appEnv } from "./env";
 import type { LoanOption } from "@/domain/loanCalculations";
@@ -388,12 +389,19 @@ export async function uploadEvidenceToEdgeFunction(params: {
   if (params.intentNonce) form.append("intent_nonce", params.intentNonce);
   if (params.idempotencyKey) form.append("idempotency_key", params.idempotencyKey);
 
-  // React Native multipart FormData file entry
-  form.append("file", {
-    uri: params.fileUri,
-    name: `${params.docType}-${params.docSide ?? "single"}.jpg`,
-    type: "image/jpeg",
-  } as unknown as Blob);
+  const filename = `${params.docType}-${params.docSide ?? "single"}.jpg`;
+  if (Platform.OS === "web") {
+    const fileResponse = await fetch(params.fileUri);
+    const blob = await fileResponse.blob();
+    form.append("file", blob, filename);
+  } else {
+    // React Native multipart FormData file entry
+    form.append("file", {
+      uri: params.fileUri,
+      name: filename,
+      type: "image/jpeg",
+    } as unknown as Blob);
+  }
 
   const response = await fetch(`${appEnv.supabaseUrl}/functions/v1/customer-evidence-upload`, {
     method: "POST",
