@@ -29,14 +29,13 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    // Only delete unsubmitted, unlinked, unretained draft evidence
+    // Only delete unsubmitted, unretained draft evidence not referenced on members
     const { data: candidates, error: fetchErr } = await admin
       .from("customer_evidence_documents")
-      .select("id, storage_bucket, storage_path")
+      .select("id, member_id, storage_bucket, storage_path")
       .is("application_id", null)
-      .is("member_id", null)
       .is("retain_until", null)
-      .eq("storage_bucket", "customer-draft-evidence")
+      .in("storage_bucket", ["customer-draft-evidence", "member-documents"])
       .lt("created_at", cutoffIso)
       .limit(200);
 
@@ -46,19 +45,44 @@ Deno.serve(async (req) => {
     let deletedRows = 0;
 
     if (candidates && candidates.length > 0) {
-      const paths = candidates.map((c) => c.storage_path);
-      const ids = candidates.map((c) => c.id);
-      const { error: rmErr } = await admin.storage.from("customer-draft-evidence").remove(paths);
-      if (!rmErr) {
-        deletedFiles = paths.length;
-        const { error: delErr } = await admin
-          .from("customer_evidence_documents")
-          .delete()
-          .in("id", ids)
-          .is("application_id", null)
-          .is("member_id", null)
-          .is("retain_until", null);
-        if (!delErr) deletedRows = ids.length;
+      const memberIds = Array.from(
+        new Set(candidates.map((c) => c.member_id).filter((v): v is string => Boolean(v)))
+      );
+      const referencedPaths = new Set<string>();
+      if (memberIds.length > 0) {
+        const { data: memberRows } = await admin
+          .from("members")
+          .select("photo_url, signature_url, aadhaar_image_url, pan_image_url, bank_proof_url")
+          .in("id", memberIds);
+        for (const m of memberRows ?? []) {
+          for (const val of [m.photo_url, m.signature_url, m.aadhaar_image_url, m.pan_image_url, m.bank_proof_url]) {
+            if (val) referencedPaths.add(val);
+          }
+        }
+      }
+
+      const safeCandidates = candidates.filter((c) => !referencedPaths.has(c.storage_path));
+      const byBucket = new Map<string, typeof safeCandidates>();
+      for (const c of safeCandidates) {
+        const list = byBucket.get(c.storage_bucket) ?? [];
+        list.push(c);
+        byBucket.set(c.storage_bucket, list);
+      }
+
+      for (const [bucket, list] of byBucket.entries()) {
+        const paths = list.map((c) => c.storage_path);
+        const ids = list.map((c) => c.id);
+        const { error: rmErr } = await admin.storage.from(bucket).remove(paths);
+        if (!rmErr) {
+          deletedFiles += paths.length;
+          const { error: delErr } = await admin
+            .from("customer_evidence_documents")
+            .delete()
+            .in("id", ids)
+            .is("application_id", null)
+            .is("retain_until", null);
+          if (!delErr) deletedRows += ids.length;
+        }
       }
     }
 

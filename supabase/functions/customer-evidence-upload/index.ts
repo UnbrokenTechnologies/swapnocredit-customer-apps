@@ -285,11 +285,45 @@ Deno.serve(async (req) => {
       consumedIntentId = updatedIntent.id;
     }
 
+    // Check if the customer already has a verified member_id so we can store directly
+    // in the existing website's `member-documents` bucket.
+    let targetMemberId: string | null = null;
+    if (applicationId) {
+      const { data: appRow } = await admin
+        .from("loan_applications")
+        .select("member_id")
+        .eq("id", applicationId)
+        .maybeSingle();
+      targetMemberId = appRow?.member_id ?? null;
+    }
+    if (!targetMemberId) {
+      const { data: linkRow } = await admin
+        .from("customer_member_links")
+        .select("member_id")
+        .eq("user_id", user.id)
+        .eq("status", "verified")
+        .maybeSingle();
+      targetMemberId = linkRow?.member_id ?? null;
+    }
+
+    const memberDocKindMap: Record<string, { column?: string; filePrefix: string }> = {
+      "live_selfie:single": { column: "photo_url", filePrefix: "photo" },
+      "handwritten_signature:single": { column: "signature_url", filePrefix: "signature" },
+      "aadhaar:front": { column: "aadhaar_image_url", filePrefix: "aadhaar" },
+      "aadhaar:back": { filePrefix: "aadhaar-back" },
+      "pan:single": { column: "pan_image_url", filePrefix: "pan" },
+      "bank_proof:single": { column: "bank_proof_url", filePrefix: "bank_proof" },
+    };
+    const mapping = memberDocKindMap[`${docType}:${docSide}`] ?? { filePrefix: docType };
+
+    const targetBucket = targetMemberId ? "member-documents" : "customer-draft-evidence";
     const digest = await sha256Hex(bytes);
-    const storagePath = `evidence/${crypto.randomUUID()}.${parsedImage.ext}`;
+    const storagePath = targetMemberId
+      ? `${targetMemberId}/${mapping.filePrefix}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${parsedImage.ext}`
+      : `evidence/${crypto.randomUUID()}.${parsedImage.ext}`;
 
     const { error: uploadErr } = await admin.storage
-      .from("customer-draft-evidence")
+      .from(targetBucket)
       .upload(storagePath, bytes, {
         contentType: parsedImage.mime,
         upsert: false,
@@ -327,12 +361,13 @@ Deno.serve(async (req) => {
         user_id: user.id,
         draft_id: draftId,
         application_id: applicationId,
+        member_id: targetMemberId,
         doc_type: docType,
         doc_side: docSide,
         bank_proof_subtype: docType === "bank_proof" ? bankSubtype : null,
         version: nextVersion,
         is_current: true,
-        storage_bucket: "customer-draft-evidence",
+        storage_bucket: targetBucket,
         storage_path: storagePath,
         mime_type: parsedImage.mime,
         byte_size: bytes.length,
@@ -341,17 +376,26 @@ Deno.serve(async (req) => {
         sha256: digest,
         capture_intent_id: consumedIntentId,
         review_state: "pending",
+        promoted_to_member_at: targetMemberId && applicationId && mapping.column ? new Date().toISOString() : null,
       })
       .select("id, doc_type, doc_side, version, byte_size, review_state")
       .single();
 
     if (insertErr || !inserted) {
-      await admin.storage.from("customer-draft-evidence").remove([storagePath]);
+      await admin.storage.from(targetBucket).remove([storagePath]);
       return jsonResponse({ error: insertErr?.message ?? "Could not record evidence" }, 500);
     }
 
+    // If correcting an already-submitted application, keep members table in sync immediately
+    if (targetMemberId && applicationId && mapping.column) {
+      await admin
+        .from("members")
+        .update({ [mapping.column]: storagePath })
+        .eq("id", targetMemberId);
+    }
+
     const { data: signed } = await admin.storage
-      .from("customer-draft-evidence")
+      .from(targetBucket)
       .createSignedUrl(storagePath, 300);
 
     return jsonResponse({
