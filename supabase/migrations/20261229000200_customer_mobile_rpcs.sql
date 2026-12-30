@@ -594,7 +594,7 @@ BEGIN
   END;
 
   IF v_live_fee IS DISTINCT FROM p_expected_fee_percent THEN
-    RAISE EXCEPTION 'FEE_CHANGED: Processing fee changed to %%. Please review and confirm the updated cost.', v_live_fee;
+    RAISE EXCEPTION 'FEE_CHANGED: Processing fee changed to % percent. Please review and confirm the updated cost.', v_live_fee;
   END IF;
 
   -- Validate amount & tenures
