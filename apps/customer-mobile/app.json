@@ -23,7 +23,7 @@
       "package": "com.swapnocredit.customer",
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#163047",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,9 +50,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#163047",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 220
+          "imageWidth": 260
         }
       ],
       [
