@@ -80,15 +80,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
+    const loadingFailsafe = setTimeout(() => {
+      if (mounted) setLoading(false);
+    }, 5000);
+
     supabase.auth
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
+        clearTimeout(loadingFailsafe);
         setSession(data.session);
         setUser(data.session?.user ?? null);
         setLoading(false);
       })
       .catch(() => {
+        clearTimeout(loadingFailsafe);
         if (mounted) setLoading(false);
       });
 
@@ -127,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false;
+      clearTimeout(loadingFailsafe);
       subscription.unsubscribe();
       appStateSub.remove();
       urlSub.remove();
