@@ -1,11 +1,12 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ReceiptText } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { fetchCustomerLoans } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { formatINR, formatTimestampIST } from "@/domain/loanCalculations";
@@ -46,17 +47,14 @@ export default function AllPaymentsScreen() {
     },
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      void loansQ.refetch();
-      void paymentsQ.refetch();
-    }, [loansQ, paymentsQ])
+  const { refreshing, onRefresh } = useFocusRefresh(() =>
+    Promise.all([loansQ.refetch(), paymentsQ.refetch()])
   );
 
   const loanMap = new Map((loansQ.data ?? []).map((l) => [l.id, l]));
 
   return (
-    <ScreenContainer refreshing={paymentsQ.isRefetching} onRefresh={() => void paymentsQ.refetch()}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       {paymentsQ.isPending ? (
         <SkeletonBox height={120} />
       ) : (paymentsQ.data ?? []).length === 0 ? (

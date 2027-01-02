@@ -1,11 +1,12 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import {
   discardActiveDraft,
@@ -33,15 +34,8 @@ export default function ApplicationsTabScreen() {
     queryFn: () => fetchOrCreateActiveDraft(user!.id),
   });
 
-  const refresh = useCallback(() => {
-    void appsQ.refetch();
-    void draftQ.refetch();
-  }, [appsQ, draftQ]);
-
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
+  const { refreshing, onRefresh } = useFocusRefresh(() =>
+    Promise.all([appsQ.refetch(), draftQ.refetch()])
   );
 
   const hasMeaningfulDraft = Boolean(
@@ -73,7 +67,7 @@ export default function ApplicationsTabScreen() {
   };
 
   return (
-    <ScreenContainer refreshing={appsQ.isRefetching} onRefresh={refresh}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       {hasMeaningfulDraft && draftQ.data ? (
         <Card style={styles.draftCard}>
           <View style={styles.rowBetween}>

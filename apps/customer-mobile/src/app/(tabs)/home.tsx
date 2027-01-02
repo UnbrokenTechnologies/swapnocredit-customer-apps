@@ -1,11 +1,12 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, ChevronRight, HelpCircle, Landmark, PlusCircle, ReceiptText } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import {
   fetchCustomerApplications,
@@ -64,18 +65,14 @@ export default function HomeScreen() {
     queryFn: () => fetchCustomerLoanDetail(firstActiveLoan!.id),
   });
 
-  const refetchAll = useCallback(() => {
-    void profileQ.refetch();
-    void appsQ.refetch();
-    void loansQ.refetch();
-    void notifQ.refetch();
-    if (firstActiveLoan?.id) void activeDetailQ.refetch();
-  }, [profileQ, appsQ, loansQ, notifQ, activeDetailQ, firstActiveLoan?.id]);
-
-  useFocusEffect(
-    useCallback(() => {
-      refetchAll();
-    }, [refetchAll])
+  const { refreshing, onRefresh } = useFocusRefresh(() =>
+    Promise.all([
+      profileQ.refetch(),
+      appsQ.refetch(),
+      loansQ.refetch(),
+      notifQ.refetch(),
+      firstActiveLoan?.id ? activeDetailQ.refetch() : Promise.resolve(),
+    ])
   );
 
   const displayName =
@@ -112,7 +109,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <ScreenContainer refreshing={loansQ.isRefetching} onRefresh={refetchAll}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <View style={styles.brandHeader}>
         <View style={styles.brandLeft}>
           <Image

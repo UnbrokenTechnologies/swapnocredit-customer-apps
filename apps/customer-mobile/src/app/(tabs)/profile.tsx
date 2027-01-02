@@ -1,12 +1,13 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, ChevronRight, HelpCircle, KeyRound, Link2, LogOut, ShieldCheck } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import { fetchCustomerMemberProfile, fetchSiteSettings, upsertCustomerProfile } from "@/lib/api";
 import { appEnv } from "@/lib/env";
@@ -28,11 +29,7 @@ export default function ProfileTabScreen() {
     queryFn: fetchSiteSettings,
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      void profileQ.refetch();
-    }, [profileQ])
-  );
+  const { refreshing, onRefresh } = useFocusRefresh(() => profileQ.refetch());
 
   const prof = profileQ.data?.profile;
   const link = profileQ.data?.member_link;
@@ -52,7 +49,7 @@ export default function ProfileTabScreen() {
   };
 
   return (
-    <ScreenContainer refreshing={profileQ.isRefetching} onRefresh={() => void profileQ.refetch()}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       {profileQ.isPending ? (
         <SkeletonBox height={140} />
       ) : (

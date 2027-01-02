@@ -1,11 +1,12 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Landmark } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import { fetchCustomerLoans } from "@/lib/api";
 import { formatINR, formatSqlDate, loanLabels, type LoanTypeKey } from "@/domain/loanCalculations";
@@ -23,11 +24,7 @@ export default function MyLoansTabScreen() {
     queryFn: fetchCustomerLoans,
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      void loansQ.refetch();
-    }, [loansQ])
-  );
+  const { refreshing, onRefresh } = useFocusRefresh(() => loansQ.refetch());
 
   const filtered = useMemo(() => {
     const list = loansQ.data ?? [];
@@ -37,7 +34,7 @@ export default function MyLoansTabScreen() {
   }, [loansQ.data, tab]);
 
   return (
-    <ScreenContainer refreshing={loansQ.isRefetching} onRefresh={() => void loansQ.refetch()}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <View style={styles.segmentRow}>
         <Pressable
           onPress={() => setTab("active")}

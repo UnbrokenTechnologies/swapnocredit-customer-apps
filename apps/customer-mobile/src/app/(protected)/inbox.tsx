@@ -1,11 +1,12 @@
-import React, { useCallback } from "react";
+import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { fetchCustomerNotifications, markNotificationRead, type CustomerNotificationRecord } from "@/lib/api";
 import { formatTimestampIST } from "@/domain/loanCalculations";
 import { colors, spacing } from "@/theme/tokens";
@@ -20,11 +21,7 @@ export default function InboxScreen() {
     queryFn: fetchCustomerNotifications,
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      void notifQ.refetch();
-    }, [notifQ])
-  );
+  const { refreshing, onRefresh } = useFocusRefresh(() => notifQ.refetch());
 
   const openItem = async (item: CustomerNotificationRecord) => {
     if (!item.read_at) {
@@ -41,7 +38,7 @@ export default function InboxScreen() {
   };
 
   return (
-    <ScreenContainer refreshing={notifQ.isRefetching} onRefresh={() => void notifQ.refetch()}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       {notifQ.isPending ? (
         <SkeletonBox height={100} />
       ) : (notifQ.data ?? []).length === 0 ? (

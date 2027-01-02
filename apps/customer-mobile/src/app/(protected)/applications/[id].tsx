@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Landmark, ShieldAlert } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
@@ -8,6 +8,7 @@ import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/P
 import { CameraEvidenceCapture } from "@/components/evidence/CameraEvidenceCapture";
 import { DocumentSlotUploader } from "@/components/evidence/DocumentSlotUploader";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import {
   acceptRevisedTerms,
@@ -60,17 +61,15 @@ export default function ApplicationDetailScreen() {
     queryFn: fetchSiteSettings,
   });
 
-  const refresh = useCallback(() => {
+  const refresh = () => {
     void appsQ.refetch();
     void eventsQ.refetch();
     void evidenceQ.refetch();
     void loansQ.refetch();
-  }, [appsQ, eventsQ, evidenceQ, loansQ]);
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
+  const { refreshing, onRefresh } = useFocusRefresh(() =>
+    Promise.all([appsQ.refetch(), eventsQ.refetch(), evidenceQ.refetch(), loansQ.refetch()])
   );
 
   const app = useMemo(() => (appsQ.data ?? []).find((a) => a.id === id) ?? null, [appsQ.data, id]);
@@ -148,7 +147,7 @@ export default function ApplicationDetailScreen() {
   }
 
   return (
-    <ScreenContainer refreshing={appsQ.isRefetching} onRefresh={refresh}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       <Card>
         <View style={styles.rowBetween}>
           <Text style={styles.code}>{app.application_code ?? app.id.slice(0, 8)}</Text>

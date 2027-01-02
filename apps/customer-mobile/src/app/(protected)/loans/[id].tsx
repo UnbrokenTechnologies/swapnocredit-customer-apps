@@ -1,11 +1,12 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Printer, Share2 } from "lucide-react-native";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
 import { Card, PrimaryButton, SkeletonBox, StatusBadge } from "@/components/ui/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useI18n } from "@/i18n";
 import { fetchCustomerLoanDetail, fetchSiteSettings } from "@/lib/api";
 import {
@@ -46,11 +47,7 @@ export default function LoanDetailScreen() {
     queryFn: fetchSiteSettings,
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      void detailQ.refetch();
-    }, [detailQ])
-  );
+  const { refreshing, onRefresh } = useFocusRefresh(() => detailQ.refetch());
 
   const detail = detailQ.data;
   const loan = detail?.loan;
@@ -149,7 +146,7 @@ export default function LoanDetailScreen() {
         : null;
 
   return (
-    <ScreenContainer refreshing={detailQ.isRefetching} onRefresh={() => void detailQ.refetch()}>
+    <ScreenContainer refreshing={refreshing} onRefresh={onRefresh}>
       {/* Summary Header Card */}
       <Card>
         <View style={styles.rowBetween}>
